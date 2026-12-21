@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import TokenForm from '../components/TokenForm';
+import { QUEUE_STATUSES } from '../data/sampleQueue';
 import {
   generateNextTokenNumber,
   loadQueue,
@@ -35,9 +36,13 @@ export default function GenerateToken() {
       studentId,
       department,
       yearOfStudy: formData?.yearOfStudy || '',
-      serviceRequired: formData?.serviceRequired || formData?.service || '',
+      serviceType:
+        formData?.serviceType ||
+        formData?.serviceRequired ||
+        formData?.service ||
+        '',
       description: String(formData?.description || '').trim(),
-      status: 'Waiting',
+      status: QUEUE_STATUSES.WAITING,
       createdAt: new Date().toISOString(),
     };
 
