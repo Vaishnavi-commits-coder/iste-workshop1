@@ -5,20 +5,33 @@ export const ACTIVE_TOKEN_STORAGE_KEY = 'stationery_active_token_id';
 
 /**
  * Load queue items from LocalStorage.
- * TODO: Read persisted queue data from localStorage.getItem(QUEUE_STORAGE_KEY),
- * parse it safely with error handling, and fall back to sampleQueue on first load.
+ * Parses persisted queue data safely and falls back to sampleQueue on first load.
  */
 export function loadQueue() {
-  // Starter implementation: always returns static sample data without persistence.
-  return [...sampleQueue];
+  try {
+    const raw = localStorage.getItem(QUEUE_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        return parsed;
+      }
+    }
+  } catch (error) {
+    console.error('Failed to load queue from LocalStorage:', error);
+  }
+
+  return sampleQueue.map((item) => ({ ...item }));
 }
 
 /**
  * Save the queue array to LocalStorage.
- * TODO: Implement localStorage.setItem(QUEUE_STORAGE_KEY, JSON.stringify(queue)).
  */
 export function saveQueue(queue) {
-  console.log('TODO: Persist queue to LocalStorage:', queue);
+  try {
+    localStorage.setItem(QUEUE_STORAGE_KEY, JSON.stringify(queue));
+  } catch (error) {
+    console.error('Failed to save queue to LocalStorage:', error);
+  }
 }
 
 /**
@@ -49,9 +62,14 @@ export function generateNextTokenNumber(queue = []) {
 
 /**
  * Reset queue data back to initial sample entries.
- * TODO: Clear or reset LocalStorage keys and return fresh queue data.
  */
 export function resetQueueStorage() {
-  console.log('TODO: Implement LocalStorage queue reset.');
-  return [...sampleQueue];
+  try {
+    localStorage.removeItem(QUEUE_STORAGE_KEY);
+    localStorage.removeItem(ACTIVE_TOKEN_STORAGE_KEY);
+  } catch (error) {
+    console.error('Failed to reset queue in LocalStorage:', error);
+  }
+
+  return sampleQueue.map((item) => ({ ...item }));
 }

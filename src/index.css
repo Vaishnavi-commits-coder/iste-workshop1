@@ -155,3 +155,8 @@ button,
   margin-bottom: 12px;
   font-size: 14px;
 }
+
+button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}

@@ -1,3 +1,5 @@
+import { QUEUE_STATUSES } from '../data/sampleQueue';
+
 // Plain queue table shared between QueueStatus and AdminDashboard.
 // TODO: Implement queue ordering (FCFS), status filtering, masked student names for public view,
 // and proper empty state handling.
@@ -39,15 +41,16 @@ export default function QueueTable({
             </td>
             {showActions && (
               <td>
-                {/* TODO: Wire real status transitions and single-serving-token validation. */}
                 <button
                   type="button"
+                  disabled={item.status === QUEUE_STATUSES.SERVING}
                   onClick={() => onServeToken && onServeToken(item.id)}
                 >
                   Mark Serving
                 </button>{' '}
                 <button
                   type="button"
+                  disabled={item.status === QUEUE_STATUSES.COMPLETED}
                   onClick={() => onCompleteToken && onCompleteToken(item.id)}
                 >
                   Mark Completed
