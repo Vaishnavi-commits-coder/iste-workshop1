@@ -1,33 +1,41 @@
 import { QUEUE_STATUSES } from '../data/sampleQueue';
+import {
+  formatDuration,
+  getServiceDurationSeconds,
+  maskStudentId,
+  maskStudentName,
+} from '../utils/queueUtils';
 
-function maskName(name = '') {
-  const parts = String(name).trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return 'Student';
-  return parts
-    .map((part) => (part.length <= 2 ? `${part[0]}*` : `${part[0]}${'*'.repeat(part.length - 2)}${part[part.length - 1]}`))
-    .join(' ');
-}
-
-function maskId(id = '') {
-  const value = String(id).trim();
-  if (value.length <= 4) return '****';
-  return `${'*'.repeat(value.length - 4)}${value.slice(-4)}`;
-}
-
+// Queue table shared between QueueStatus, Dashboard, and AdminDashboard.
 export default function QueueTable({
   items = [],
   showActions = false,
   onServeToken,
   onCompleteToken,
+  maskStudentDetails = false,
+  estimatedWaitById = null,
+  emptyMessage = 'No queue entries match the current view. Generate a token or adjust your filters.',
 }) {
   if (items.length === 0) {
     return (
-      <div className="notice">
-        No queue entries match the current view. Generate a token or adjust your
-        filters.
+      <div className="notice empty-state">
+        {emptyMessage}
       </div>
     );
   }
+
+  const showEstimatedWait = Boolean(estimatedWaitById);
+
+  const renderEstimatedWait = (item) => {
+    if (item.status === QUEUE_STATUSES.SERVING) {
+      return `Serving now (${formatDuration(getServiceDurationSeconds(item.serviceType))})`;
+    }
+    if (item.status === QUEUE_STATUSES.COMPLETED) {
+      return 'Completed';
+    }
+    const waitSeconds = estimatedWaitById[item.id] ?? 0;
+    return formatDuration(waitSeconds);
+  };
 
   return (
     <div className="table-wrapper">
@@ -38,6 +46,7 @@ export default function QueueTable({
             <th>Student</th>
             <th>Department</th>
             <th>Service Type</th>
+            {showEstimatedWait && <th>Est. Wait</th>}
             <th>Status</th>
             {showActions && <th>Actions</th>}
           </tr>
@@ -51,9 +60,10 @@ export default function QueueTable({
               item.service ||
               '—';
 
-            const studentLabel = showActions
-              ? `${item.studentName} (${item.studentId})`
-              : `${maskName(item.studentName)} (${maskId(item.studentId)})`;
+            const shouldMask = maskStudentDetails || !showActions;
+            const studentLabel = shouldMask
+              ? `${maskStudentName(item.studentName)} (${maskStudentId(item.studentId)})`
+              : `${item.studentName} (${item.studentId})`;
 
             const statusClass = `status-label status-${String(
               item.status || ''
@@ -69,6 +79,7 @@ export default function QueueTable({
                 <td>{studentLabel}</td>
                 <td>{item.department}</td>
                 <td>{serviceLabel}</td>
+                {showEstimatedWait && <td>{renderEstimatedWait(item)}</td>}
                 <td>
                   <span className={statusClass}>{item.status}</span>
                 </td>

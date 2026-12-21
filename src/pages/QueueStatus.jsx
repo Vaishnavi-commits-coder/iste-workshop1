@@ -1,124 +1,160 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
+import { Clock, Ticket, Users } from 'lucide-react';
 import QueueTable from '../components/QueueTable';
+import StatCard from '../components/StatCard';
 import { QUEUE_STATUSES } from '../data/sampleQueue';
-import { loadQueue, QUEUE_STORAGE_KEY } from '../services/queueStorage';
+import { QUEUE_STORAGE_KEY, loadQueue } from '../services/queueStorage';
+import {
+  computeEstimatedWaitMap,
+  formatDuration,
+  sortQueueFCFS,
+} from '../utils/queueUtils';
 
-function getTimeValue(item) {
-  const ts = Date.parse(item?.createdAt || '');
-  return Number.isFinite(ts) ? ts : Number.MAX_SAFE_INTEGER;
-}
+const FILTER_OPTIONS = [
+  { value: 'ACTIVE', label: 'Active (Serving & Waiting)' },
+  { value: QUEUE_STATUSES.WAITING, label: 'Waiting Only' },
+  { value: QUEUE_STATUSES.SERVING, label: 'Currently Serving' },
+  { value: QUEUE_STATUSES.COMPLETED, label: 'Completed' },
+  { value: 'ALL', label: 'All Tokens' },
+];
 
-function getStatusRank(status) {
-  if (status === QUEUE_STATUSES.SERVING) return 0;
-  if (status === QUEUE_STATUSES.WAITING) return 1;
-  return 2;
-}
-
+// Queue Status Page
 export default function QueueStatus() {
   const [queue, setQueue] = useState(() => loadQueue());
   const [statusFilter, setStatusFilter] = useState('ACTIVE');
   const [searchQuery, setSearchQuery] = useState('');
 
   useEffect(() => {
-    const refreshQueue = () => setQueue(loadQueue());
+    const refreshQueue = () => {
+      setQueue(loadQueue());
+    };
 
-    const handleStorage = (event) => {
+    const handleStorageChange = (event) => {
       if (!event.key || event.key === QUEUE_STORAGE_KEY) {
         refreshQueue();
       }
     };
 
-    window.addEventListener('storage', handleStorage);
+    window.addEventListener('storage', handleStorageChange);
     window.addEventListener('focus', refreshQueue);
 
     return () => {
-      window.removeEventListener('storage', handleStorage);
+      window.removeEventListener('storage', handleStorageChange);
       window.removeEventListener('focus', refreshQueue);
     };
   }, []);
 
-  const filteredQueue = useMemo(() => {
-    const query = searchQuery.trim().toLowerCase();
+  const orderedQueue = sortQueueFCFS(queue);
+  const { waitById, totalActiveWaitSeconds } = computeEstimatedWaitMap(queue);
 
-    return [...queue]
-      .filter((item) => {
-        if (statusFilter === 'ACTIVE') {
-          return item.status !== QUEUE_STATUSES.COMPLETED;
-        }
-        if (statusFilter !== 'ALL') {
-          return item.status === statusFilter;
-        }
-        return true;
-      })
-      .filter((item) => {
-        if (!query) return true;
-        return [
-          item.tokenNumber,
-          item.studentName,
-          item.studentId,
-          item.department,
-          item.serviceRequired,
-          item.serviceRequested,
-          item.service,
-        ]
-          .filter(Boolean)
-          .some((val) => String(val).toLowerCase().includes(query));
-      })
-      .sort((a, b) => {
-        const rankDiff = getStatusRank(a.status) - getStatusRank(b.status);
-        if (rankDiff !== 0) return rankDiff;
-
-        // First-come, first-served by request timestamp, then token number
-        const timeDiff = getTimeValue(a) - getTimeValue(b);
-        if (timeDiff !== 0) return timeDiff;
-
-        return String(a.tokenNumber || '').localeCompare(
-          String(b.tokenNumber || '')
-        );
-      });
-  }, [queue, statusFilter, searchQuery]);
-
-  const completedCount = queue.filter(
+  const currentlyServingItem = orderedQueue.find(
+    (item) => item.status === QUEUE_STATUSES.SERVING
+  );
+  const waitingCount = orderedQueue.filter(
+    (item) => item.status === QUEUE_STATUSES.WAITING
+  ).length;
+  const completedCount = orderedQueue.filter(
     (item) => item.status === QUEUE_STATUSES.COMPLETED
   ).length;
+
+  const normalizedQuery = searchQuery.trim().toLowerCase();
+
+  const filteredQueue = orderedQueue.filter((item) => {
+    const matchesStatus =
+      statusFilter === 'ALL'
+        ? true
+        : statusFilter === 'ACTIVE'
+          ? item.status !== QUEUE_STATUSES.COMPLETED
+          : item.status === statusFilter;
+
+    if (!matchesStatus) {
+      return false;
+    }
+
+    if (!normalizedQuery) {
+      return true;
+    }
+
+    return [
+      item.tokenNumber,
+      item.department,
+      item.serviceType,
+      item.serviceRequired,
+      item.serviceRequested,
+      item.service,
+    ]
+      .filter(Boolean)
+      .some((val) => String(val).toLowerCase().includes(normalizedQuery));
+  });
+
+  const emptyMessage = normalizedQuery
+    ? `No queue entries match "${searchQuery}".`
+    : statusFilter === 'ACTIVE'
+      ? 'No active tokens in the queue right now.'
+      : 'No tokens found for the selected status filter.';
 
   return (
     <div>
       <h1>Queue Status</h1>
       <p>
-        Live queue ordered first-come, first-served (Serving first, then Waiting
-        by request time).
+        Live shop queue ordered first-come, first-served with estimated wait
+        times based on preceding requests.
       </p>
 
-      <div className="actions-bar">
+      <div className="stats-row">
+        <StatCard
+          label="Currently Serving"
+          value={currentlyServingItem ? currentlyServingItem.tokenNumber : 'None'}
+          icon={Ticket}
+        />
+        <StatCard label="Waiting" value={waitingCount} icon={Users} />
+        <StatCard
+          label="Total Queue Time"
+          value={
+            totalActiveWaitSeconds > 0
+              ? formatDuration(totalActiveWaitSeconds)
+              : '0 secs'
+          }
+          icon={Clock}
+        />
+      </div>
+
+      <div className="queue-controls">
         <input
           type="search"
-          placeholder="Search token, name, ID, or service..."
+          aria-label="Search queue by token, department, or service"
+          placeholder="Search token #, department, or service..."
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
-          aria-label="Search queue"
         />
-
         <select
+          aria-label="Filter queue by status"
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value)}
-          aria-label="Filter by status"
         >
-          <option value="ACTIVE">Active (Serving & Waiting)</option>
-          <option value={QUEUE_STATUSES.SERVING}>Serving</option>
-          <option value={QUEUE_STATUSES.WAITING}>Waiting</option>
-          <option value={QUEUE_STATUSES.COMPLETED}>
-            Completed ({completedCount})
-          </option>
-          <option value="ALL">All Tokens</option>
+          {FILTER_OPTIONS.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
         </select>
       </div>
 
-      {filteredQueue.length > 0 ? (
-        <QueueTable items={filteredQueue} showActions={false} />
-      ) : (
-        <div className="notice">No tokens match the current filter.</div>
+      {statusFilter === 'ACTIVE' && completedCount > 0 && (
+        <p className="queue-hint">
+          Showing active queue only ({completedCount} completed token
+          {completedCount === 1 ? '' : 's'} hidden). Use the filter to view
+          completed tokens.
+        </p>
       )}
+
+      <QueueTable
+        items={filteredQueue}
+        showActions={false}
+        maskStudentDetails={true}
+        estimatedWaitById={waitById}
+        emptyMessage={emptyMessage}
+      />
     </div>
   );
 }
