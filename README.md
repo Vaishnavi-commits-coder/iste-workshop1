@@ -306,3 +306,5 @@ The repository is structured so team members can divide work cleanly with minima
    - Submit a valid token request, confirm a unique sequential token is created, and reload the browser to verify `LocalStorage` persistence.
    - Check `/my-token` for the newly created token and queue position.
    - Open `/admin`, click **Call Next Token** and row action buttons, verify only one token is `Currently Serving` at a time, and confirm `/queue` and `/` reflect the updated counts and statuses.
+#   i s t e - w o r k s h o p 1  
+ 
