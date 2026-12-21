@@ -10,26 +10,12 @@ export const ACTIVE_TOKEN_STORAGE_KEY = 'stationery_active_token_id';
 export function loadQueue() {
   try {
     const raw = localStorage.getItem(QUEUE_STORAGE_KEY);
-<<<<<<< HEAD
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed)) {
-        return parsed;
-      }
-    }
-  } catch (error) {
-    console.error('Failed to load queue from LocalStorage:', error);
-  }
-
-  return sampleQueue.map((item) => ({ ...item }));
-=======
     if (!raw) return [...sampleQueue];
     const parsed = JSON.parse(raw);
     return Array.isArray(parsed) ? parsed : [...sampleQueue];
   } catch {
     return [...sampleQueue];
   }
->>>>>>> 23618eb (Implement LocalStorage persistence and sequential ST-xxx token generation)
 }
 
 /**
@@ -38,20 +24,13 @@ export function loadQueue() {
 export function saveQueue(queue) {
   try {
     localStorage.setItem(QUEUE_STORAGE_KEY, JSON.stringify(queue));
-<<<<<<< HEAD
-  } catch (error) {
-    console.error('Failed to save queue to LocalStorage:', error);
-=======
   } catch (err) {
     console.error('Failed to save queue to LocalStorage:', err);
->>>>>>> 23618eb (Implement LocalStorage persistence and sequential ST-xxx token generation)
   }
 }
 
-
 /**
  * Retrieve the currently active student's token.
- * TODO: Read ACTIVE_TOKEN_STORAGE_KEY from LocalStorage and match it against the saved queue.
  */
 export function loadActiveToken() {
   try {
@@ -73,7 +52,6 @@ export function loadActiveToken() {
 
 /**
  * Save the newly generated token ID for the current student.
- * TODO: Store the generated token ID in LocalStorage so MyToken displays the student's real token.
  */
 export function saveActiveToken(tokenId) {
   try {
@@ -87,10 +65,8 @@ export function saveActiveToken(tokenId) {
   }
 }
 
-
 /**
  * Generate the next unique sequential token number (e.g., ST-010).
- * TODO: Inspect existing token numbers in the queue and increment cleanly without collisions.
  */
 export function generateNextTokenNumber(queue = []) {
   let maxNumber = 0;
@@ -109,7 +85,6 @@ export function generateNextTokenNumber(queue = []) {
   return `ST-${String(maxNumber + 1).padStart(3, '0')}`;
 }
 
-
 /**
  * Reset queue data back to initial sample entries.
  */
@@ -117,13 +92,8 @@ export function resetQueueStorage() {
   try {
     localStorage.removeItem(QUEUE_STORAGE_KEY);
     localStorage.removeItem(ACTIVE_TOKEN_STORAGE_KEY);
-<<<<<<< HEAD
   } catch (error) {
     console.error('Failed to reset queue in LocalStorage:', error);
-=======
-  } catch (err) {
-    console.error('Failed to reset queue LocalStorage:', err);
->>>>>>> 23618eb (Implement LocalStorage persistence and sequential ST-xxx token generation)
   }
 
   return sampleQueue.map((item) => ({ ...item }));
