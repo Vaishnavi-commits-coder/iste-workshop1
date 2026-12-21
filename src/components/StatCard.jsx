@@ -1,13 +1,17 @@
-// Basic statistic summary card.
-// TODO: Improve card styling, spacing, and visual hierarchy.
-export default function StatCard({ label, value, icon: Icon }) {
+export default function StatCard({ label, value, icon: Icon, hint }) {
   return (
     <div className="stat-card">
       <div className="stat-header">
-        {Icon && <Icon size={16} />}
-        <span>{label}</span>
+        <span className="stat-label">{label}</span>
+        {Icon && (
+          <span className="stat-icon" aria-hidden="true">
+            <Icon size={18} />
+          </span>
+        )}
       </div>
+
       <div className="stat-value">{value}</div>
+      {hint && <div className="stat-hint">{hint}</div>}
     </div>
   );
 }
