@@ -1,27 +1,52 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import TokenForm from '../components/TokenForm';
 import {
   generateNextTokenNumber,
+  loadQueue,
   saveActiveToken,
   saveQueue,
 } from '../services/queueStorage';
 
-// Generate Token Page
-// TODO: Implement full validation, unique token generation, LocalStorage persistence,
-// and feedback/navigation after a token is created.
 export default function GenerateToken() {
-  const [statusMessage, setStatusMessage] = useState('');
+  const [createdToken, setCreatedToken] = useState(null);
+  const [errorMessage, setErrorMessage] = useState('');
 
   const handleTokenSubmit = (formData) => {
-    // Placeholder handler: does not validate or persist a real token yet.
-    const placeholderTokenNumber = generateNextTokenNumber([]);
-    saveQueue([]);
-    saveActiveToken(null);
+    const studentName = String(formData?.studentName || '').trim();
+    const studentId = String(formData?.studentId || '').trim();
+    const department = String(formData?.department || '').trim();
 
-    console.log('TODO: Create and save token from form data:', formData);
-    setStatusMessage(
-      `Placeholder submit triggered (preview token: ${placeholderTokenNumber}). TODO: Implement token generation and LocalStorage persistence.`
-    );
+    if (!studentName || !studentId || !department) {
+      setErrorMessage('Please fill in Student Name, Student ID, and Department.');
+      return;
+    }
+
+    const currentQueue = loadQueue();
+    const tokenNumber = generateNextTokenNumber(currentQueue);
+
+    const newToken = {
+      id:
+        typeof crypto !== 'undefined' && crypto.randomUUID
+          ? crypto.randomUUID()
+          : `${tokenNumber}-${Date.now()}`,
+      tokenNumber,
+      studentName,
+      studentId,
+      department,
+      yearOfStudy: formData?.yearOfStudy || '',
+      serviceRequired: formData?.serviceRequired || formData?.service || '',
+      description: String(formData?.description || '').trim(),
+      status: 'Waiting',
+      createdAt: new Date().toISOString(),
+    };
+
+    const updatedQueue = [...currentQueue, newToken];
+    saveQueue(updatedQueue);
+    saveActiveToken(newToken.id);
+
+    setErrorMessage('');
+    setCreatedToken(newToken);
   };
 
   return (
@@ -31,7 +56,15 @@ export default function GenerateToken() {
         Fill in your student details and select the stationery service you need.
       </p>
 
-      {statusMessage && <div className="notice">{statusMessage}</div>}
+      {errorMessage && <div className="notice error">{errorMessage}</div>}
+
+      {createdToken && (
+        <div className="notice success" role="status">
+          Token <strong>{createdToken.tokenNumber}</strong> generated and saved
+          for {createdToken.studentName}.{' '}
+          <Link to="/my-token">View My Token</Link>
+        </div>
+      )}
 
       <TokenForm onSubmitToken={handleTokenSubmit} />
     </div>
