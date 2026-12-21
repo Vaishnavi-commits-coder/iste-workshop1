@@ -14,6 +14,14 @@ export const SERVICE_CATEGORIES = [
   'Other',
 ];
 
+export const SERVICE_DURATIONS_SECONDS = {
+  Photocopy: 15,
+  Printing: 30,
+  Binding: 120,
+  'Stationery Purchase': 60,
+  Other: 20,
+};
+
 export const QUEUE_STATUSES = {
   WAITING: 'Waiting',
   SERVING: 'Currently Serving',

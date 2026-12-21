@@ -160,3 +160,33 @@ button:disabled {
   opacity: 0.5;
   cursor: not-allowed;
 }
+
+.queue-controls {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.queue-controls input,
+.queue-controls select {
+  padding: 6px 8px;
+  border: 1px solid #aaaaaa;
+  font-size: 14px;
+  background-color: #ffffff;
+}
+
+.queue-controls input {
+  flex: 1 1 240px;
+}
+
+.queue-hint {
+  font-size: 13px;
+  color: #555555;
+  margin: 0 0 10px 0;
+}
+
+.empty-state {
+  text-align: center;
+  color: #555555;
+}
