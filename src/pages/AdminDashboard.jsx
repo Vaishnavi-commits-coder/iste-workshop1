@@ -2,47 +2,138 @@ import { useState } from 'react';
 import { CheckCircle, ListOrdered, Ticket, Users } from 'lucide-react';
 import StatCard from '../components/StatCard';
 import QueueTable from '../components/QueueTable';
-import { loadQueue, resetQueueStorage } from '../services/queueStorage';
+import { QUEUE_STATUSES } from '../data/sampleQueue';
+import {
+  loadQueue,
+  resetQueueStorage,
+  saveQueue,
+} from '../services/queueStorage';
 
 // Admin Dashboard Page
-// TODO: Compute statistics dynamically, implement real status transitions,
-// enforce single Currently Serving token rule, and persist updates to LocalStorage.
 export default function AdminDashboard() {
-  const [queue] = useState(() => loadQueue());
+  const [queue, setQueue] = useState(() => loadQueue());
   const [adminNotice, setAdminNotice] = useState('');
 
-  // Placeholder stats (intentionally static/incomplete for starter project).
-  // TODO: Replace placeholder statistics with dynamic calculations from queue state.
   const totalTokens = queue.length;
-  const waitingTokens = '--';
-  const currentlyServingToken = '--';
-  const completedTokens = '--';
+  const waitingTokens = queue.filter(
+    (item) => item.status === QUEUE_STATUSES.WAITING
+  ).length;
+  const currentlyServingItem = queue.find(
+    (item) => item.status === QUEUE_STATUSES.SERVING
+  );
+  const currentlyServingToken = currentlyServingItem
+    ? currentlyServingItem.tokenNumber
+    : 'None';
+  const completedTokens = queue.filter(
+    (item) => item.status === QUEUE_STATUSES.COMPLETED
+  ).length;
+
+  const updateQueue = (nextQueue, notice) => {
+    setQueue(nextQueue);
+    saveQueue(nextQueue);
+    if (notice !== undefined) {
+      setAdminNotice(notice);
+    }
+  };
 
   const handleCallNext = () => {
-    // TODO: Complete current serving token (if any) and move oldest Waiting token to Currently Serving.
-    console.log('TODO: Implement Call Next Token action');
-    setAdminNotice('TODO: "Call Next Token" action is not implemented yet.');
+    const waitingList = queue
+      .filter((item) => item.status === QUEUE_STATUSES.WAITING)
+      .sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt));
+    const nextWaiting = waitingList[0];
+    const currentServing = queue.find(
+      (item) => item.status === QUEUE_STATUSES.SERVING
+    );
+
+    if (!nextWaiting && !currentServing) {
+      setAdminNotice('No waiting tokens in the queue to call.');
+      return;
+    }
+
+    const nextQueue = queue.map((item) => {
+      if (item.status === QUEUE_STATUSES.SERVING) {
+        return { ...item, status: QUEUE_STATUSES.COMPLETED };
+      }
+      if (nextWaiting && item.id === nextWaiting.id) {
+        return { ...item, status: QUEUE_STATUSES.SERVING };
+      }
+      return item;
+    });
+
+    if (!nextWaiting && currentServing) {
+      updateQueue(
+        nextQueue,
+        `Completed ${currentServing.tokenNumber}. No waiting tokens left in the queue.`
+      );
+      return;
+    }
+
+    const notice = currentServing
+      ? `Completed ${currentServing.tokenNumber}. Now serving ${nextWaiting.tokenNumber} (${nextWaiting.studentName}).`
+      : `Now serving ${nextWaiting.tokenNumber} (${nextWaiting.studentName}).`;
+
+    updateQueue(nextQueue, notice);
   };
 
   const handleServeToken = (tokenId) => {
-    // TODO: Ensure only one token is Currently Serving at a time and save to LocalStorage.
-    console.log('TODO: Mark token as Currently Serving:', tokenId);
-    setAdminNotice(
-      `TODO: Update token (${tokenId}) to Currently Serving and persist to LocalStorage.`
+    const target = queue.find((item) => item.id === tokenId);
+    if (!target) {
+      return;
+    }
+
+    if (target.status === QUEUE_STATUSES.SERVING) {
+      setAdminNotice(`${target.tokenNumber} is already Currently Serving.`);
+      return;
+    }
+
+    const previousServing = queue.find(
+      (item) => item.status === QUEUE_STATUSES.SERVING && item.id !== tokenId
     );
+
+    const nextQueue = queue.map((item) => {
+      if (item.id === tokenId) {
+        return { ...item, status: QUEUE_STATUSES.SERVING };
+      }
+      if (item.status === QUEUE_STATUSES.SERVING) {
+        return { ...item, status: QUEUE_STATUSES.COMPLETED };
+      }
+      return item;
+    });
+
+    const notice = previousServing
+      ? `Completed ${previousServing.tokenNumber} and marked ${target.tokenNumber} (${target.studentName}) as Currently Serving.`
+      : `Marked ${target.tokenNumber} (${target.studentName}) as Currently Serving.`;
+
+    updateQueue(nextQueue, notice);
   };
 
   const handleCompleteToken = (tokenId) => {
-    // TODO: Mark token as Completed, remove from active waiting queue, and save to LocalStorage.
-    console.log('TODO: Mark token as Completed:', tokenId);
-    setAdminNotice(
-      `TODO: Update token (${tokenId}) to Completed and persist to LocalStorage.`
+    const target = queue.find((item) => item.id === tokenId);
+    if (!target) {
+      return;
+    }
+
+    if (target.status === QUEUE_STATUSES.COMPLETED) {
+      setAdminNotice(`${target.tokenNumber} is already Completed.`);
+      return;
+    }
+
+    const nextQueue = queue.map((item) =>
+      item.id === tokenId
+        ? { ...item, status: QUEUE_STATUSES.COMPLETED }
+        : item
+    );
+
+    updateQueue(
+      nextQueue,
+      `Marked ${target.tokenNumber} (${target.studentName}) as Completed.`
     );
   };
 
   const handleResetQueue = () => {
-    resetQueueStorage();
-    setAdminNotice('TODO: Implement queue reset in LocalStorage.');
+    const freshQueue = resetQueueStorage();
+    setQueue(freshQueue);
+    setAdminNotice('Queue reset to initial sample data.');
   };
 
   return (
