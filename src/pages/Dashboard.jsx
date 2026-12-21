@@ -1,22 +1,54 @@
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Clock, ListOrdered, Ticket, Users } from 'lucide-react';
 import StatCard from '../components/StatCard';
 import QueueTable from '../components/QueueTable';
 import { QUEUE_STATUSES, SHOP_INFO } from '../data/sampleQueue';
-import { loadQueue } from '../services/queueStorage';
+import { loadQueue, QUEUE_STORAGE_KEY } from '../services/queueStorage';
 
-// Student Dashboard (Home)
-// TODO: Connect dashboard summary values to live LocalStorage queue state instead of static sample reads.
+const AVG_MINUTES_PER_STUDENT = 5;
+
+function getStatusRank(status) {
+  if (status === QUEUE_STATUSES.SERVING) return 0;
+  if (status === QUEUE_STATUSES.WAITING) return 1;
+  return 2;
+}
+
 export default function Dashboard() {
-  const queue = loadQueue();
+  const [queue, setQueue] = useState(() => loadQueue());
 
-  // TODO: Compute dynamic queue statistics and update when queue changes.
+  useEffect(() => {
+    const refreshQueue = () => setQueue(loadQueue());
+
+    // Refresh when another tab/window updates LocalStorage
+    const handleStorage = (event) => {
+      if (!event.key || event.key === QUEUE_STORAGE_KEY) {
+        refreshQueue();
+      }
+    };
+
+    window.addEventListener('storage', handleStorage);
+    window.addEventListener('focus', refreshQueue);
+
+    return () => {
+      window.removeEventListener('storage', handleStorage);
+      window.removeEventListener('focus', refreshQueue);
+    };
+  }, []);
+
   const currentlyServing = queue.find(
     (item) => item.status === QUEUE_STATUSES.SERVING
   );
   const waitingItems = queue.filter(
     (item) => item.status === QUEUE_STATUSES.WAITING
   );
+  const estimatedWaitMins = waitingItems.length * AVG_MINUTES_PER_STUDENT;
+
+  const orderedQueue = [...queue].sort((a, b) => {
+    const rankDiff = getStatusRank(a.status) - getStatusRank(b.status);
+    if (rankDiff !== 0) return rankDiff;
+    return String(a.tokenNumber || '').localeCompare(String(b.tokenNumber || ''));
+  });
 
   return (
     <div>
@@ -49,20 +81,24 @@ export default function Dashboard() {
           icon={Users}
         />
         <StatCard
-          label="Total Sample Tokens"
+          label="Total Tokens"
           value={queue.length}
           icon={ListOrdered}
         />
-        <StatCard label="Estimated Wait" value="-- mins" icon={Clock} />
+        <StatCard
+          label="Estimated Wait"
+          value={`${estimatedWaitMins} mins`}
+          icon={Clock}
+        />
       </div>
 
       <section className="card">
-        <h2>Basic Queue Status</h2>
+        <h2>Live Queue Preview</h2>
         <p>
-          Showing initial sample entries. TODO: Implement live queue ordering
-          and automatic refresh from LocalStorage.
+          Showing the next active entries in priority order (Serving first,
+          then Waiting).
         </p>
-        <QueueTable items={queue.slice(0, 5)} showActions={false} />
+        <QueueTable items={orderedQueue.slice(0, 5)} showActions={false} />
       </section>
     </div>
   );
