@@ -1,36 +1,67 @@
 import { useState } from 'react';
 import { SERVICE_CATEGORIES, YEAR_OPTIONS } from '../data/sampleQueue';
 
-// Basic token request form.
-// TODO: Add form validation, error messages, automatic token creation,
-// LocalStorage persistence, and redirect to My Token page after submission.
+const INITIAL_FORM = {
+  studentName: '',
+  studentId: '',
+  department: '',
+  yearOfStudy: YEAR_OPTIONS[0],
+  serviceType: SERVICE_CATEGORIES[0],
+  description: '',
+};
+
 export default function TokenForm({ onSubmitToken }) {
-  const [formData, setFormData] = useState({
-    studentName: '',
-    studentId: '',
-    department: '',
-    yearOfStudy: YEAR_OPTIONS[0],
-    serviceType: SERVICE_CATEGORIES[0],
-    description: '',
-  });
+  const [formData, setFormData] = useState(INITIAL_FORM);
+  const [errors, setErrors] = useState({});
 
   const handleChange = (event) => {
     const { name, value } = event.target;
     setFormData((prev) => ({ ...prev, [name]: value }));
+    if (errors[name]) {
+      setErrors((prev) => ({ ...prev, [name]: '' }));
+    }
+  };
+
+  const validate = () => {
+    const nextErrors = {};
+    if (!formData.studentName.trim()) {
+      nextErrors.studentName = 'Student name is required.';
+    }
+    if (!formData.studentId.trim()) {
+      nextErrors.studentId = 'Student ID is required.';
+    }
+    if (!formData.department.trim()) {
+      nextErrors.department = 'Department is required.';
+    }
+    return nextErrors;
   };
 
   const handleSubmit = (event) => {
     event.preventDefault();
-    // TODO: Validate required fields (studentName, studentId, department, etc.) before submitting.
+
+    const validationErrors = validate();
+    if (Object.keys(validationErrors).length > 0) {
+      setErrors(validationErrors);
+      return;
+    }
+
+    const cleanedData = {
+      ...formData,
+      studentName: formData.studentName.trim(),
+      studentId: formData.studentId.trim(),
+      department: formData.department.trim(),
+      description: formData.description.trim(),
+    };
+
     if (onSubmitToken) {
-      onSubmitToken(formData);
-    } else {
-      console.log('TODO: Handle token form submission:', formData);
+      onSubmitToken(cleanedData);
+      setFormData(INITIAL_FORM);
+      setErrors({});
     }
   };
 
   return (
-    <form className="token-form" onSubmit={handleSubmit}>
+    <form className="token-form" onSubmit={handleSubmit} noValidate>
       <div className="form-group">
         <label htmlFor="studentName">Student Name</label>
         <input
@@ -40,7 +71,11 @@ export default function TokenForm({ onSubmitToken }) {
           value={formData.studentName}
           onChange={handleChange}
           placeholder="Enter full name"
+          aria-invalid={Boolean(errors.studentName)}
         />
+        {errors.studentName && (
+          <span className="field-error">{errors.studentName}</span>
+        )}
       </div>
 
       <div className="form-group">
@@ -52,7 +87,11 @@ export default function TokenForm({ onSubmitToken }) {
           value={formData.studentId}
           onChange={handleChange}
           placeholder="e.g. CS2023014"
+          aria-invalid={Boolean(errors.studentId)}
         />
+        {errors.studentId && (
+          <span className="field-error">{errors.studentId}</span>
+        )}
       </div>
 
       <div className="form-group">
@@ -64,7 +103,11 @@ export default function TokenForm({ onSubmitToken }) {
           value={formData.department}
           onChange={handleChange}
           placeholder="e.g. Computer Science"
+          aria-invalid={Boolean(errors.department)}
         />
+        {errors.department && (
+          <span className="field-error">{errors.department}</span>
+        )}
       </div>
 
       <div className="form-group">
